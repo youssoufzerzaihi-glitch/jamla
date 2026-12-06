@@ -1,6 +1,6 @@
 /* عامل الخدمة — جملة
    يخزّن هيكل التطبيق وكل ملفاته باش يخدم بلا إنترنت. */
-const CACHE_VERSION = 'jamla-v1.1.1';
+const CACHE_VERSION = 'jamla-v1.2.0';
 const CACHE_NAME = `${CACHE_VERSION}-shell`;
 
 const APP_SHELL = [
@@ -18,6 +18,8 @@ const APP_SHELL = [
   './js/app.js',
   './js/utils.js',
   './js/db.js',
+  './js/auth.js',
+  './js/scanner.js',
   './js/print.js',
   './js/pages/dashboard.js',
   './js/pages/pos.js',

@@ -7,6 +7,7 @@ import {
   formatInt,
   formDataObject,
   icon,
+  openModal,
   setButtonLoading,
   toast,
 } from '../utils.js';
@@ -166,6 +167,33 @@ export async function render(container, ctx) {
             </div>
           </section>
 
+          <section class="settings-card admin-card">
+            <div class="settings-card-head">
+              <span class="icon-box">${icon('lock', 20)}</span>
+              <div><h3>حماية المسؤول</h3><p>فقط المسؤول المسجل أولاً يقدر يفتح الإعدادات ومنطقة الخطر. لا تنسى كلمة السر.</p></div>
+            </div>
+            <form id="admin-password-form" class="form-stack" novalidate>
+              <label class="field">
+                <span>كلمة السر الحالية *</span>
+                <input class="input" name="currentPassword" type="password" autocomplete="current-password" required>
+              </label>
+              <div class="form-grid">
+                <label class="field">
+                  <span>كلمة سر جديدة *</span>
+                  <input class="input" name="newPassword" type="password" minlength="4" maxlength="64" autocomplete="new-password" required>
+                </label>
+                <label class="field">
+                  <span>تأكيد كلمة السر *</span>
+                  <input class="input" name="confirmPassword" type="password" minlength="4" maxlength="64" autocomplete="new-password" required>
+                </label>
+              </div>
+              <div class="settings-save-row">
+                <span class="muted">البصمة محفوظة بـ SHA-256 + salt على هذا الجهاز، ماشي كلمة السر نفسها.</span>
+                <button type="submit" class="btn btn-outline" id="change-admin-password-btn">${icon('lock', 16)} تغيير كلمة السر</button>
+              </div>
+            </form>
+          </section>
+
           <section class="settings-card danger-card">
             <div class="settings-card-head">
               <span class="icon-box">${icon('alert', 20)}</span>
@@ -213,6 +241,26 @@ export async function render(container, ctx) {
       toast(error.message || 'تعذر حفظ الإعدادات', 'error');
     } finally {
       setButtonLoading(saveStoreBtn, false);
+    }
+  });
+
+  const adminForm = container.querySelector('#admin-password-form');
+  const changeAdminBtn = container.querySelector('#change-admin-password-btn');
+  adminForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = formDataObject(adminForm);
+    if (!values.currentPassword) { toast('أدخل كلمة السر الحالية', 'error'); return; }
+    if (String(values.newPassword || '').length < 4) { toast('كلمة السر الجديدة لازم تكون 4 خانات على الأقل', 'error'); return; }
+    if (values.newPassword !== values.confirmPassword) { toast('كلمة السر الجديدة وتأكيدها ما تطابقوش', 'error'); return; }
+    setButtonLoading(changeAdminBtn, true, 'جارٍ الحفظ...');
+    try {
+      await ctx.changeAdminPassword(values.currentPassword, values.newPassword);
+      toast('تم تغيير كلمة سر المسؤول');
+      adminForm.reset();
+    } catch (error) {
+      toast(error.message || 'تعذر تغيير كلمة السر', 'error');
+    } finally {
+      setButtonLoading(changeAdminBtn, false);
     }
   });
 
@@ -272,6 +320,7 @@ export async function render(container, ctx) {
       requireText: 'استعادة',
     });
     if (!confirmed) return;
+    if (!(await askAdminPassword(ctx, { title: 'حماية النسخ الاحتياطية', message: 'أدخل كلمة سر المسؤول باش تستعيد هذه النسخة. خذ نسخة احتياطية من البيانات الحالية أولاً.', confirmText: 'استعادة', danger: true }))) return;
     setButtonLoading(importBtn, true, 'جارٍ الاستعادة...');
     try {
       await importBackup(payload);
@@ -298,6 +347,7 @@ export async function render(container, ctx) {
       confirmText: 'إضافة البيانات',
     });
     if (!confirmed) return;
+    if (!(await askAdminPassword(ctx, { title: 'حماية منطقة الخطر', message: 'أدخل كلمة سر المسؤول باش تضيف بيانات تجريبية.', confirmText: 'إضافة' }))) return;
     setButtonLoading(demoBtn, true, 'جارٍ الإضافة...');
     try {
       await seedDemoData();
@@ -319,6 +369,7 @@ export async function render(container, ctx) {
       requireText: 'حذف',
     });
     if (!confirmed) return;
+    if (!(await askAdminPassword(ctx, { title: 'حماية منطقة الخطر', message: 'أدخل كلمة سر المسؤول باش تمسح كل البيانات. خذ نسخة احتياطية أولاً.', confirmText: 'متابعة', danger: true }))) return;
     setButtonLoading(clearBtn, true, 'جارٍ المسح...');
     try {
       await clearAllData();
@@ -339,6 +390,58 @@ export async function render(container, ctx) {
     root.querySelector('#backup-status-title').textContent = fresh ? 'تم حفظ نسخة احتياطية الآن' : 'آخر نسخة محفوظة';
     root.querySelector('#backup-status-date').textContent = formatDate(timestamp, true);
   }
+}
+
+// طلب كلمة سر المسؤول من جديد قبل أي إجراء في منطقة الخطر أو النسخ الاحتياطي
+function askAdminPassword(ctx, { title = 'حماية منطقة الخطر', message = '', confirmText = 'تأكيد', danger = false } = {}) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const api = openModal({
+      title,
+      size: 'sm',
+      content: `
+        <div class="confirm-content">
+          <div class="confirm-icon ${danger ? 'is-danger' : ''}">${icon(danger ? 'alert' : 'lock', 28)}</div>
+          <div class="confirm-message">${message}</div>
+          <label class="field confirm-required">
+            <span>كلمة سر المسؤول</span>
+            <input class="input" id="admin-password" type="password" autocomplete="current-password" autofocus>
+          </label>
+          <p class="field-error" id="admin-password-error" hidden></p>
+        </div>`,
+      footer: `
+        <button type="button" class="btn btn-ghost" data-cancel>إلغاء</button>
+        <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-confirm>${escapeHtml(confirmText)}</button>`,
+      onMount({ body, footer, close }) {
+        const input = body.querySelector('#admin-password');
+        const errorEl = body.querySelector('#admin-password-error');
+        const confirmBtn = footer.querySelector('[data-confirm]');
+        const cancelBtn = footer.querySelector('[data-cancel]');
+
+        const attempt = async () => {
+          errorEl.hidden = true;
+          if (!input.value) { errorEl.textContent = 'أدخل كلمة السر.'; errorEl.hidden = false; return; }
+          confirmBtn.disabled = true;
+          try {
+            const ok = await ctx.verifyAdmin(input.value);
+            if (!ok) { errorEl.textContent = 'كلمة السر غير صحيحة.'; errorEl.hidden = false; input.select(); return; }
+            if (!settled) { settled = true; resolve(true); }
+            close();
+          } catch (error) {
+            errorEl.textContent = error.message || 'تعذر التحقق.'; errorEl.hidden = false;
+          } finally {
+            confirmBtn.disabled = false;
+          }
+        };
+
+        confirmBtn.addEventListener('click', attempt);
+        cancelBtn.addEventListener('click', () => { if (!settled) { settled = true; resolve(false); } close(); });
+        input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); attempt(); } });
+      },
+      onClose() { if (!settled) { settled = true; resolve(false); } },
+    });
+    if (!api) resolve(false);
+  });
 }
 
 async function getStorageInfo() {

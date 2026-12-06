@@ -45,7 +45,7 @@
             <div class="setup-heading">
               <span class="eyebrow"><span data-icon="sparkles" data-icon-size="14"></span> بداية جديدة</span>
               <h1 id="setup-title">أهلاً بك في جملة</h1>
-              <p>سمّي محلك واسمك، ودخل مباشرة. بلا كود، بلا بريد إلكتروني.</p>
+              <p>سمّي محلك واسمك، واختر كلمة سر للمسؤول. بلا كود، بلا بريد إلكتروني.</p>
             </div>
 
             <div class="setup-alert" id="setup-alert" role="alert" hidden>
@@ -67,9 +67,26 @@
                 <span>اسم المسؤول *</span>
                 <div class="setup-input-wrap">
                   <span class="setup-input-icon" data-icon="user" data-icon-size="18"></span>
-                  <input class="input" id="setup-manager-name" name="managerName" type="text" maxlength="40" placeholder="مثال: محمد" autocomplete="name" enterkeyhint="done" required>
+                  <input class="input" id="setup-manager-name" name="managerName" type="text" maxlength="40" placeholder="مثال: محمد" autocomplete="name" enterkeyhint="next" required>
                 </div>
                 <small class="setup-hint">باش نرحبو بيك بالاسم في الرئيسية.</small>
+              </label>
+
+              <label class="field setup-field">
+                <span>كلمة سر المسؤول *</span>
+                <div class="setup-input-wrap">
+                  <span class="setup-input-icon" data-icon="lock" data-icon-size="18"></span>
+                  <input class="input" id="setup-password" name="password" type="password" minlength="4" maxlength="64" placeholder="4 خانات على الأقل" autocomplete="new-password" enterkeyhint="next" required>
+                </div>
+                <small class="setup-hint">باش تحمي الإعدادات ومنطقة الخطر والنسخ الاحتياطية. فقط المسؤول المسجل أولاً يقدر يدخلها.</small>
+              </label>
+
+              <label class="field setup-field">
+                <span>تأكيد كلمة السر *</span>
+                <div class="setup-input-wrap">
+                  <span class="setup-input-icon" data-icon="lock" data-icon-size="18"></span>
+                  <input class="input" id="setup-password-confirm" name="passwordConfirm" type="password" minlength="4" maxlength="64" placeholder="أعد كتابة كلمة السر" autocomplete="new-password" enterkeyhint="done" required>
+                </div>
               </label>
 
               <button type="submit" class="btn btn-primary setup-submit" id="setup-submit">
@@ -77,7 +94,7 @@
                 <span>دخول إلى المحل</span>
               </button>
 
-              <p class="setup-privacy"><span data-icon="lock" data-icon-size="13"></span> معطياتك تبقى في هذا الجهاز فقط.</p>
+              <p class="setup-privacy"><span data-icon="lock" data-icon-size="13"></span> معطياتك تبقى في هذا الجهاز فقط. لا تنسى كلمة سر المسؤول.</p>
             </form>
           </div>
 
@@ -168,7 +185,7 @@
             <span data-icon="install"></span>
             <span>ثبّت التطبيق على الجهاز</span>
           </button>
-          <p class="side-version" id="side-version">نسخة 1.1</p>
+          <p class="side-version" id="side-version">نسخة 1.2</p>
         </div>
       </aside>
 

@@ -9,6 +9,12 @@ import {
   toast,
 } from './utils.js';
 import { APP_VERSION, getSettings, initDB, saveSettings } from './db.js';
+import {
+  isAdminConfigured,
+  makeAdminPassword,
+  validateNewPassword,
+  verifyAdminPassword,
+} from './auth.js';
 import * as dashboardPage from './pages/dashboard.js';
 import * as posPage from './pages/pos.js';
 import * as productsPage from './pages/products.js';
@@ -60,6 +66,7 @@ let deferredInstallPrompt = null;
 let routeToken = 0;
 let currentRoute = null;
 let setupRequired = false;
+let adminUnlocked = false;
 
 const elements = {};
 
@@ -125,6 +132,8 @@ function cacheElements() {
   elements.setupForm = $('#setup-form');
   elements.setupStoreName = $('#setup-store-name');
   elements.setupManagerName = $('#setup-manager-name');
+  elements.setupPassword = $('#setup-password');
+  elements.setupPasswordConfirm = $('#setup-password-confirm');
   elements.setupSubmit = $('#setup-submit');
   elements.setupAlert = $('#setup-alert');
   elements.setupAlertText = $('#setup-alert-text');
@@ -212,7 +221,7 @@ function showSetupScreen() {
 function bindSetupEvents() {
   if (!elements.setupForm) return;
   elements.setupForm.addEventListener('submit', handleSetupSubmit);
-  [elements.setupStoreName, elements.setupManagerName].forEach((input) => {
+  [elements.setupStoreName, elements.setupManagerName, elements.setupPassword, elements.setupPasswordConfirm].forEach((input) => {
     input?.addEventListener('input', hideSetupError);
   });
 }
@@ -235,6 +244,8 @@ async function handleSetupSubmit(event) {
   const values = formDataObject(elements.setupForm);
   const storeName = String(values.storeName || '').trim().replace(/\s+/g, ' ');
   const managerName = String(values.managerName || '').trim().replace(/\s+/g, ' ');
+  const password = String(values.password || '');
+  const passwordConfirm = String(values.passwordConfirm || '');
 
   if (storeName.length < 2) {
     showSetupError('اكتب اسم المحل (حرفين على الأقل).', elements.setupStoreName);
@@ -244,12 +255,25 @@ async function handleSetupSubmit(event) {
     showSetupError('اكتب اسم المسؤول (حرفين على الأقل).', elements.setupManagerName);
     return;
   }
+  const passwordError = validateNewPassword(password, passwordConfirm);
+  if (passwordError) {
+    showSetupError(passwordError, elements.setupPassword);
+    return;
+  }
 
   hideSetupError();
   setButtonLoading(elements.setupSubmit, true, 'جارٍ تجهيز المحل...');
 
   try {
-    settings = await saveSettings({ storeName, managerName, setupComplete: true });
+    const { adminPasswordSalt, adminPasswordHash } = await makeAdminPassword(password);
+    settings = await saveSettings({
+      storeName,
+      managerName,
+      setupComplete: true,
+      adminPasswordSalt,
+      adminPasswordHash,
+    });
+    adminUnlocked = true;
     applyTheme(settings.theme);
     updateShell();
     await enterApp();
@@ -290,6 +314,21 @@ async function updateSettings(patch) {
   updateShell();
   window.dispatchEvent(new CustomEvent('jamla:settings-changed', { detail: settings }));
   return settings;
+}
+
+function verifyAdmin(password) {
+  return verifyAdminPassword(password, settings);
+}
+
+async function changeAdminPassword(currentPassword, newPassword) {
+  const ok = await verifyAdminPassword(currentPassword, settings);
+  if (!ok) throw new Error('كلمة السر الحالية غير صحيحة.');
+  const { adminPasswordSalt, adminPasswordHash } = await makeAdminPassword(newPassword);
+  settings = await saveSettings({ adminPasswordSalt, adminPasswordHash });
+  adminUnlocked = true;
+  updateShell();
+  window.dispatchEvent(new CustomEvent('jamla:settings-changed', { detail: settings }));
+  return true;
 }
 
 function bindEvents() {
@@ -373,6 +412,9 @@ async function handleRoute() {
     return handleRoute();
   }
 
+  // الإعدادات ومنطقة الخطر للمسؤول المسجل أولاً فقط؛ لازم كلمة السر.
+  if (route !== 'settings') adminUnlocked = false;
+
   closeModal();
   document.body.classList.remove('cart-open');
   currentRoute = route;
@@ -398,10 +440,16 @@ async function handleRoute() {
     canInstall: () => Boolean(deferredInstallPrompt),
     refreshShell: updateShell,
     isCurrent: () => token === routeToken,
+    isAdmin: () => adminUnlocked,
+    isAdminConfigured: () => isAdminConfigured(settings),
+    verifyAdmin,
+    changeAdminPassword,
   };
 
+  const render = route === 'settings' ? renderSettingsRoute : routeDef.render;
+
   try {
-    await routeDef.render(container, ctx);
+    await render(container, ctx);
     if (token !== routeToken) return;
     if (action) history.replaceState(null, '', `#/${route}`);
     elements.view.focus({ preventScroll: true });
@@ -419,6 +467,122 @@ async function handleRoute() {
       </div>`;
     container.querySelector('#route-retry')?.addEventListener('click', handleRoute);
   }
+}
+
+async function renderSettingsRoute(container, ctx) {
+  // المسؤول المسجل أولاً فقط يقدر يفتح الإعدادات ومنطقة الخطر
+  if (!isAdminConfigured(settings)) {
+    renderAdminSetup(container, ctx);
+    return;
+  }
+  if (!adminUnlocked) {
+    renderAdminLock(container, ctx);
+    return;
+  }
+  await settingsPage.render(container, ctx);
+}
+
+function renderAdminLock(container, ctx) {
+  container.innerHTML = `
+    <div class="page">
+      <section class="card admin-lock">
+        <div class="admin-lock-icon">${icon('lock', 30)}</div>
+        <h2>الإعدادات محمية</h2>
+        <p class="muted">فقط المسؤول المسجل أولاً يقدر يفتح الإعدادات ومنطقة الخطر. أدخل كلمة سر المسؤول.</p>
+        <form id="admin-lock-form" class="form-stack" novalidate>
+          <label class="field">
+            <span>كلمة سر المسؤول</span>
+            <input class="input" id="admin-lock-password" type="password" autocomplete="current-password" autofocus required>
+          </label>
+          <p class="field-error" id="admin-lock-error" hidden></p>
+          <button type="submit" class="btn btn-primary btn-block" id="admin-lock-submit">${icon('lock', 17)} دخول</button>
+        </form>
+      </section>
+    </div>`;
+
+  const form = container.querySelector('#admin-lock-form');
+  const input = container.querySelector('#admin-lock-password');
+  const errorEl = container.querySelector('#admin-lock-error');
+  const submitBtn = container.querySelector('#admin-lock-submit');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const password = input.value;
+    if (!password) return;
+    errorEl.hidden = true;
+    setButtonLoading(submitBtn, true, 'جارٍ التحقق...');
+    try {
+      const ok = await verifyAdminPassword(password, settings);
+      if (!ok) {
+        errorEl.textContent = 'كلمة السر غير صحيحة.';
+        errorEl.hidden = false;
+        input.select();
+        setButtonLoading(submitBtn, false);
+        return;
+      }
+      adminUnlocked = true;
+      await handleRoute();
+    } catch (error) {
+      errorEl.textContent = error.message || 'تعذر التحقق.';
+      errorEl.hidden = false;
+      setButtonLoading(submitBtn, false);
+    }
+  });
+
+  setTimeout(() => input.focus({ preventScroll: true }), 80);
+}
+
+function renderAdminSetup(container, ctx) {
+  container.innerHTML = `
+    <div class="page">
+      <section class="card admin-lock">
+        <div class="admin-lock-icon">${icon('lock', 30)}</div>
+        <h2>حط كلمة سر المسؤول</h2>
+        <p class="muted">هذا التثبيت لسه ما فيه كلمة سر. حط كلمة سر باش تحمي الإعدادات ومنطقة الخطر والنسخ الاحتياطية.</p>
+        <form id="admin-setup-form" class="form-stack" novalidate>
+          <label class="field">
+            <span>كلمة السر *</span>
+            <input class="input" id="admin-setup-password" type="password" minlength="4" autocomplete="new-password" required>
+          </label>
+          <label class="field">
+            <span>تأكيد كلمة السر *</span>
+            <input class="input" id="admin-setup-confirm" type="password" minlength="4" autocomplete="new-password" required>
+          </label>
+          <p class="field-error" id="admin-setup-error" hidden></p>
+          <button type="submit" class="btn btn-primary btn-block" id="admin-setup-submit">${icon('check', 17)} حفظ كلمة السر</button>
+        </form>
+      </section>
+    </div>`;
+
+  const form = container.querySelector('#admin-setup-form');
+  const passwordInput = container.querySelector('#admin-setup-password');
+  const confirmInput = container.querySelector('#admin-setup-confirm');
+  const errorEl = container.querySelector('#admin-setup-error');
+  const submitBtn = container.querySelector('#admin-setup-submit');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const passwordError = validateNewPassword(passwordInput.value, confirmInput.value);
+    errorEl.hidden = true;
+    if (passwordError) {
+      errorEl.textContent = passwordError;
+      errorEl.hidden = false;
+      return;
+    }
+    setButtonLoading(submitBtn, true, 'جارٍ الحفظ...');
+    try {
+      const { adminPasswordSalt, adminPasswordHash } = await makeAdminPassword(passwordInput.value);
+      settings = await saveSettings({ adminPasswordSalt, adminPasswordHash });
+      adminUnlocked = true;
+      await handleRoute();
+    } catch (error) {
+      errorEl.textContent = error.message || 'تعذر الحفظ.';
+      errorEl.hidden = false;
+      setButtonLoading(submitBtn, false);
+    }
+  });
+
+  setTimeout(() => passwordInput.focus({ preventScroll: true }), 80);
 }
 
 function escapeMessage(message) {

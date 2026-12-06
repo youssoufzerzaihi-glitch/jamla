@@ -25,7 +25,7 @@ const DATA_STORES = [
   'meta',
 ];
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 export const SCHEMA_VERSION = 1;
 
 export const DEFAULT_SETTINGS = {
@@ -38,6 +38,9 @@ export const DEFAULT_SETTINGS = {
   currency: 'دج',
   lastBackupAt: null,
   setupComplete: false,
+  // حماية المسؤول: لا تُحفظ كلمة السر، فقط بصمة SHA-256 مع salt
+  adminPasswordHash: null,
+  adminPasswordSalt: null,
 };
 
 let dbPromise = null;
@@ -892,6 +895,10 @@ export async function importBackup(payload) {
   const tx = db.transaction(DATA_STORES, 'readwrite');
   const stores = Object.fromEntries(DATA_STORES.map((name) => [name, tx.objectStore(name)]));
   try {
+    // نحتفظ ببصمة كلمة سر المسؤول الحالية باش لا يضيع الوصول بعد الاستعادة
+    const currentSettingsRows = await requestToPromise(stores.settings.getAll());
+    const currentSettings = Object.fromEntries(currentSettingsRows.map((row) => [row.key, row.value]));
+
     for (const storeName of DATA_STORES) {
       await requestToPromise(stores[storeName].clear());
     }
@@ -911,6 +918,12 @@ export async function importBackup(payload) {
     }
     // النسخة المستوردة تعني أن المحل مستعمل مسبقاً، لا نعيد شاشة التسجيل
     await requestToPromise(stores.settings.put({ key: 'setupComplete', value: true }));
+
+    // حماية المسؤول: لا نترك الاستعادة تلغي أو تسرق حماية المسؤول
+    if (currentSettings.adminPasswordHash && currentSettings.adminPasswordSalt) {
+      await requestToPromise(stores.settings.put({ key: 'adminPasswordHash', value: currentSettings.adminPasswordHash }));
+      await requestToPromise(stores.settings.put({ key: 'adminPasswordSalt', value: currentSettings.adminPasswordSalt }));
+    }
 
     // إعادة بناء الإجماليات الحرجة
     const customers = await requestToPromise(stores.customers.getAll());

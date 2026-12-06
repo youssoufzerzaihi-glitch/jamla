@@ -24,6 +24,7 @@ import {
 } from '../db.js';
 import { openCustomerForm } from './customers.js';
 import { openPrintDialog } from '../print.js';
+import { isBarcodeScannerSupported, openBarcodeScanner } from '../scanner.js';
 
 const POS_STORAGE_KEY = 'jamla:pos-state';
 const PAGE_SIZE = 50;
@@ -119,8 +120,11 @@ export async function render(container, ctx) {
               <span class="input-icon">${icon('search', 21)}</span>
               <input class="input" id="pos-search" type="search" placeholder="ابحث بالاسم أو امسح الباركود ثم Enter..." autocomplete="off" aria-label="بحث المنتجات">
             </div>
+            <button type="button" class="btn btn-outline pos-scan-btn" id="pos-camera-scan" aria-label="مسح بالكاميرا" title="مسح بالكاميرا">
+              ${icon('camera', 18)}<span class="pos-scan-label">كاميرا</span>
+            </button>
           </div>
-          <div class="pos-scan-hint">${icon('barcode', 14)} قارئ الباركود يخدم مباشرة · امسح الرمز ثم <kbd>Enter</kbd></div>
+          <div class="pos-scan-hint">${icon('barcode', 14)} قارئ الباركود يخدم مباشرة · امسح الرمز ثم <kbd>Enter</kbd> · أو ${icon('camera', 12)} كاميرا التلفون</div>
 
           <div class="pos-toolbar">
             <div class="segmented" role="group" aria-label="نوع السعر">
@@ -676,6 +680,34 @@ export async function render(container, ctx) {
       await loadProducts(true);
     } catch (error) {
       toast(error.message || 'تعذر البحث', 'error');
+    }
+  });
+
+  // مسح الباركود بكاميرا التلفون (BarcodeDetector أصلي بلا مكتبات خارجية)
+  const cameraScanBtn = container.querySelector('#pos-camera-scan');
+  cameraScanBtn?.addEventListener('click', async () => {
+    if (!isBarcodeScannerSupported()) {
+      toast('متصفحك ما يدعم مسح الباركود بالكاميرا. استعمل قارئ باركود أو اكتب الرقم يدوياً.', 'info', 3600);
+      return;
+    }
+    cameraScanBtn.disabled = true;
+    try {
+      const code = await openBarcodeScanner();
+      if (!code) return;
+      const product = await findProductByBarcode(code);
+      if (!product) {
+        toast('ما لقيناش منتج بهذا الباركود', 'error');
+        return;
+      }
+      addToCart(product);
+      searchInput.value = '';
+      searchState.query = '';
+      await loadProducts(true);
+      toast(`تمت إضافة «${product.name}»`, 'success', 1600);
+    } catch (error) {
+      toast(error.message || 'تعذر مسح الباركود', 'error');
+    } finally {
+      cameraScanBtn.disabled = false;
     }
   });
 
