@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="جملة — برنامج تسيير محلات الجملة: مخزون، بيع، فواتير، زبائن وكريدي، يخدم بلا إنترنت.">
+    <meta name="theme-color" content="#7c3aed" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#171020" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="light dark">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="جملة">
+    <title>جملة — تسيير محلات الجملة</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="assets/styles.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#view">تجاوز إلى المحتوى</a>
+
+    <div id="boot-screen" class="boot-screen">
+      <div class="boot-logo">
+        <img src="icons/icon-192.png" alt="" width="82" height="82">
+      </div>
+      <h1 id="boot-title">جملة</h1>
+      <p id="boot-subtitle">تسيير محلات الجملة، بلا تعقيد.</p>
+      <div class="boot-loader"><span></span></div>
+      <small>جارٍ تجهيز المحل...</small>
+    </div>
+
+    <section id="setup-screen" class="setup-screen" hidden aria-labelledby="setup-title">
+      <span class="setup-glow setup-glow-a" aria-hidden="true"></span>
+      <span class="setup-glow setup-glow-b" aria-hidden="true"></span>
+
+      <div class="setup-shell">
+        <div class="setup-card">
+          <div class="setup-form-panel">
+            <div class="setup-app-mark">
+              <img src="icons/icon-192.png" alt="" width="42" height="42">
+              <span>جملة</span>
+            </div>
+
+            <div class="setup-heading">
+              <span class="eyebrow"><span data-icon="sparkles" data-icon-size="14"></span> بداية جديدة</span>
+              <h1 id="setup-title">أهلاً بك في جملة</h1>
+              <p>سمّي محلك واسمك، ودخل مباشرة. بلا كود، بلا بريد إلكتروني.</p>
+            </div>
+
+            <div class="setup-alert" id="setup-alert" role="alert" hidden>
+              <span data-icon="alert" data-icon-size="17"></span>
+              <span id="setup-alert-text"></span>
+            </div>
+
+            <form id="setup-form" class="setup-form" novalidate>
+              <label class="field setup-field">
+                <span>اسم المحل *</span>
+                <div class="setup-input-wrap">
+                  <span class="setup-input-icon" data-icon="store" data-icon-size="18"></span>
+                  <input class="input" id="setup-store-name" name="storeName" type="text" maxlength="60" placeholder="مثال: محل النور" autocomplete="organization" enterkeyhint="next" required>
+                </div>
+                <small class="setup-hint">هذا الاسم يبان في واجهة التطبيق والفواتير.</small>
+              </label>
+
+              <label class="field setup-field">
+                <span>اسم المسؤول *</span>
+                <div class="setup-input-wrap">
+                  <span class="setup-input-icon" data-icon="user" data-icon-size="18"></span>
+                  <input class="input" id="setup-manager-name" name="managerName" type="text" maxlength="40" placeholder="مثال: محمد" autocomplete="name" enterkeyhint="done" required>
+                </div>
+                <small class="setup-hint">باش نرحبو بيك بالاسم في الرئيسية.</small>
+              </label>
+
+              <button type="submit" class="btn btn-primary setup-submit" id="setup-submit">
+                <span data-icon="arrowLeft" data-icon-size="18"></span>
+                <span>دخول إلى المحل</span>
+              </button>
+
+              <p class="setup-privacy"><span data-icon="lock" data-icon-size="13"></span> معطياتك تبقى في هذا الجهاز فقط.</p>
+            </form>
+          </div>
+
+          <aside class="setup-visual" aria-hidden="true">
+            <div class="setup-visual-top">
+              <img src="icons/icon-192.png" alt="" width="56" height="56">
+              <span class="setup-visual-badge"><span class="status-dot"></span> بلا إنترنت</span>
+            </div>
+
+            <div class="setup-visual-copy">
+              <span class="setup-visual-kicker">محلك، بكل بساطة</span>
+              <h2>من أول منتج...<br>حتى آخر فاتورة.</h2>
+              <p>كل ما يحتاجه محلك في مكان واحد: مخزون، بيع، فواتير، وزبائن.</p>
+            </div>
+
+            <ul class="setup-features">
+              <li>
+                <span class="setup-feature-icon"><span data-icon="box" data-icon-size="18"></span></span>
+                <span><strong>مخزون وبيع</strong><small>سجّل البيع في ثوانٍ</small></span>
+              </li>
+              <li>
+                <span class="setup-feature-icon"><span data-icon="users" data-icon-size="18"></span></span>
+                <span><strong>زبائن وكريدي</strong><small>تابع الديون والتسديدات</small></span>
+              </li>
+              <li>
+                <span class="setup-feature-icon"><span data-icon="download" data-icon-size="18"></span></span>
+                <span><strong>نسخة احتياطية</strong><small>معطياتك تبقى بيدك</small></span>
+              </li>
+            </ul>
+
+            <div class="setup-visual-foot">
+              <span class="status-dot"></span>
+              <span>يخدم بلا إنترنت · معطياتك عندك</span>
+            </div>
+          </aside>
+        </div>
+
+        <p class="setup-foot">جملة · تسيير محلات الجملة</p>
+      </div>
+    </section>
+
+    <div id="app-shell" class="app-shell" hidden>
+      <aside class="sidebar">
+        <a class="brand" id="brand-link" href="#/home" data-nav="home" aria-label="جملة — الرئيسية">
+          <img src="icons/icon-192.png" alt="" width="44" height="44">
+          <span class="brand-text">
+            <strong id="brand-name">جملة</strong>
+            <small>تسيير بالجملة</small>
+          </span>
+        </a>
+
+        <nav class="side-nav" aria-label="التنقل الرئيسي">
+          <a href="#/home" data-nav="home" class="side-link">
+            <span class="side-icon" data-icon="home"></span>
+            <span>الرئيسية</span>
+          </a>
+          <a href="#/pos" data-nav="pos" class="side-link">
+            <span class="side-icon" data-icon="cart"></span>
+            <span>بيع جديد</span>
+            <span class="side-badge">سريع</span>
+          </a>
+          <a href="#/products" data-nav="products" class="side-link">
+            <span class="side-icon" data-icon="box"></span>
+            <span>المنتجات</span>
+          </a>
+          <a href="#/customers" data-nav="customers" class="side-link">
+            <span class="side-icon" data-icon="users"></span>
+            <span>الزبائن والكريدي</span>
+          </a>
+          <a href="#/sales" data-nav="sales" class="side-link">
+            <span class="side-icon" data-icon="receipt"></span>
+            <span>الفواتير</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="side-store">
+            <span class="store-avatar" id="sidebar-store-avatar">ج</span>
+            <span class="side-store-text">
+              <strong id="sidebar-store-name">محل جملة</strong>
+              <small id="connection-pill" class="connection-pill"><span class="status-dot"></span><span>متصل</span></small>
+            </span>
+            <button type="button" class="btn btn-icon btn-ghost" data-nav="settings" aria-label="الإعدادات" id="sidebar-settings">
+              <span data-icon="settings"></span>
+            </button>
+          </div>
+          <button type="button" class="install-side" id="sidebar-install" hidden>
+            <span data-icon="install"></span>
+            <span>ثبّت التطبيق على الجهاز</span>
+          </button>
+          <p class="side-version" id="side-version">نسخة 1.1</p>
+        </div>
+      </aside>
+
+      <div class="app-main">
+        <header class="topbar">
+          <a class="mobile-brand" id="mobile-brand" href="#/home" data-nav="home" aria-label="جملة">
+            <img src="icons/icon-192.png" alt="" width="36" height="36">
+            <span class="mobile-brand-name" id="mobile-brand-name">جملة</span>
+          </a>
+          <div class="topbar-heading">
+            <h1 id="page-title">الرئيسية</h1>
+            <p id="page-subtitle">نظرة سريعة على يومك</p>
+          </div>
+          <div class="topbar-actions">
+            <span id="offline-chip" class="offline-chip" hidden><span data-icon="cloudOff"></span> بلا إنترنت</span>
+            <button type="button" class="btn btn-icon btn-ghost" id="theme-toggle" aria-label="تبديل الوضع الداكن" title="تبديل المظهر">
+              <span data-icon="moon"></span>
+            </button>
+            <button type="button" class="btn btn-icon btn-ghost" data-nav="settings" aria-label="الإعدادات" title="الإعدادات">
+              <span data-icon="settings"></span>
+            </button>
+          </div>
+        </header>
+
+        <div id="offline-banner" class="offline-banner" hidden>
+          <span data-icon="cloudOff"></span>
+          <span>أنت بلا إنترنت — كل شيء يخدم عادي، والمعطيات محفوظة في جهازك.</span>
+        </div>
+
+        <main id="view" class="view" tabindex="-1">
+          <div class="page-skeleton" aria-label="جارٍ التحميل">
+            <div class="skeleton skeleton-hero"></div>
+            <div class="skeleton-grid">
+              <div class="skeleton skeleton-card"></div>
+              <div class="skeleton skeleton-card"></div>
+              <div class="skeleton skeleton-card"></div>
+              <div class="skeleton skeleton-card"></div>
+            </div>
+          </div>
+        </main>
+
+        <nav class="bottom-nav" aria-label="التنقل السفلي">
+          <a href="#/home" data-nav="home" class="bottom-link">
+            <span class="bottom-icon" data-icon="home"></span>
+            <span>الرئيسية</span>
+          </a>
+          <a href="#/products" data-nav="products" class="bottom-link">
+            <span class="bottom-icon" data-icon="box"></span>
+            <span>المنتجات</span>
+          </a>
+          <a href="#/pos" data-nav="pos" class="bottom-pos" aria-label="فاتورة جديدة">
+            <span class="bottom-pos-circle"><span data-icon="plus"></span></span>
+            <span class="bottom-pos-label">بيع</span>
+          </a>
+          <a href="#/customers" data-nav="customers" class="bottom-link">
+            <span class="bottom-icon" data-icon="users"></span>
+            <span>الزبائن</span>
+          </a>
+          <a href="#/sales" data-nav="sales" class="bottom-link">
+            <span class="bottom-icon" data-icon="receipt"></span>
+            <span>الفواتير</span>
+          </a>
+        </nav>
+      </div>
+    </div>
+
+    <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+    <div id="modal-root"></div>
+
+    <noscript>
+      <div class="noscript">فعّل JavaScript باش يخدم برنامج جملة.</div>
+    </noscript>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
