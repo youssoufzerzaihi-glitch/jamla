@@ -25,7 +25,7 @@ const DATA_STORES = [
   'meta',
 ];
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.1';
 export const SCHEMA_VERSION = 1;
 
 export const DEFAULT_SETTINGS = {
@@ -781,6 +781,81 @@ export async function getPeriodTotals(period = 'today') {
     }
   }
   return totals;
+}
+
+/* ملخص مالي شامل: المدخول، المقبوض، التكلفة، الربح الإجمالي، الربح المتوقع، المخزون، الديون، الفواتير */
+export async function getFinancialOverview(period = 'all') {
+  const totals = await getPeriodTotals(period);
+
+  const db = await openDB();
+  const tx = db.transaction(['products', 'meta'], 'readonly');
+  const [products, debtRow] = await Promise.all([
+    requestToPromise(tx.objectStore('products').getAll()),
+    requestToPromise(tx.objectStore('meta').get('totalDebt')),
+  ]);
+  await transactionDone(tx);
+
+  let inventoryQty = 0;
+  let inventoryCost = 0;
+  let inventoryWholesaleValue = 0;
+  let inventoryRetailValue = 0;
+  let lowStockCount = 0;
+
+  for (const product of products) {
+    const quantity = Number(product.quantity) || 0;
+    const purchasePrice = Number(product.purchasePrice) || 0;
+    const wholesalePrice = Number(product.wholesalePrice) || Number(product.retailPrice) || 0;
+    const retailPrice = Number(product.retailPrice) || Number(product.wholesalePrice) || 0;
+    const minQuantity = Number(product.minQuantity) || 0;
+
+    inventoryQty = roundQty(inventoryQty + quantity);
+    inventoryCost = roundMoney(inventoryCost + purchasePrice * quantity);
+    inventoryWholesaleValue = roundMoney(inventoryWholesaleValue + wholesalePrice * quantity);
+    inventoryRetailValue = roundMoney(inventoryRetailValue + retailPrice * quantity);
+    if (quantity <= minQuantity) lowStockCount += 1;
+  }
+
+  const salesTotal = roundMoney(totals.salesTotal || 0);
+  const costTotal = roundMoney(totals.costTotal || 0);
+  const grossProfit = roundMoney(totals.profitTotal || 0);
+  const invoiceCount = totals.invoiceCount || 0;
+  const cashIn = roundMoney(totals.cashIn || 0);
+  const paymentsIn = roundMoney(totals.paymentsIn || 0);
+  const totalCollected = roundMoney(cashIn + paymentsIn);
+  const totalDebt = roundMoney(debtRow?.value || 0);
+  const expectedProfitWholesale = roundMoney(inventoryWholesaleValue - inventoryCost);
+  const expectedProfitRetail = roundMoney(inventoryRetailValue - inventoryCost);
+
+  return {
+    period,
+    // المدخول والمبيعات
+    salesTotal, // المبلغ الإجمالي للفواتير
+    totalBilled: salesTotal,
+    totalCollected, // المقبوض فعلاً: نقداً عند البيع + تسديدات
+    cashIn,
+    paymentsIn,
+    creditGiven: roundMoney(totals.creditGiven || 0), // آجل في الفترة
+    totalDebt, // ديون مستحقة حالياً
+    // التكلفة والربح
+    costTotal,
+    grossProfit, // الربح الإجمالي
+    profitMargin: salesTotal ? roundMoney((grossProfit / salesTotal) * 100) : 0, // هامش الربح %
+    // الربح المتوقع من المخزون الحالي
+    inventoryCost,
+    inventoryWholesaleValue,
+    inventoryRetailValue,
+    expectedProfitWholesale, // لو باع المخزون بسعر الجملة
+    expectedProfitRetail, // لو باع المخزون بسعر التجزئة
+    projectedProfitWholesale: roundMoney(grossProfit + expectedProfitWholesale), // الربح المحقق + المتوقع جملة
+    projectedProfitRetail: roundMoney(grossProfit + expectedProfitRetail),
+    // المخزون
+    inventoryQty,
+    lowStockCount,
+    productCount: products.length,
+    // الفواتير
+    invoiceCount,
+    averageInvoice: invoiceCount ? roundMoney(salesTotal / invoiceCount) : 0,
+  };
 }
 
 export async function listCustomerSales(customerId, limit = 8) {

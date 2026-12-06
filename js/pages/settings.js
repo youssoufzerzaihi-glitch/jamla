@@ -5,6 +5,8 @@ import {
   formatBytes,
   formatDate,
   formatInt,
+  formatMoney,
+  formatQty,
   formDataObject,
   icon,
   openModal,
@@ -16,6 +18,7 @@ import {
   clearAllData,
   exportBackup,
   getAppCounts,
+  getFinancialOverview,
   importBackup,
   seedDemoData,
 } from '../db.js';
@@ -120,6 +123,29 @@ export async function render(container, ctx) {
               <div class="info-row"><span>${icon('receipt', 14)} الفواتير</span><strong>${formatInt(counts.sales)} فاتورة</strong></div>
             </div>
           </section>
+
+          <section class="settings-card financial-card" id="financial-card">
+            <div class="settings-card-head">
+              <span class="icon-box success">${icon('trend', 20)}</span>
+              <div><h3>الملخص المالي</h3><p>المدخول، المقبوض، التكلفة، الربح الإجمالي، الربح المتوقع، المخزون، الديون وكل شيء.</p></div>
+            </div>
+            <label class="field financial-period">
+              <span>الفترة</span>
+              <select class="select" id="fin-period">
+                <option value="today">اليوم</option>
+                <option value="7d">آخر 7 أيام</option>
+                <option value="30d">آخر 30 يوم</option>
+                <option value="all" selected>كل الفترات</option>
+              </select>
+            </label>
+            <div class="financial-grid" id="financial-summary">
+              <div class="muted">جارٍ حساب...</div>
+            </div>
+            <p class="small-note">
+              ${icon('alert', 12)}
+              الربح الإجمالي = المدخول − التكلفة. الربح المتوقع = قيمة المخزون للبيع − تكلفته (جملة أو تجزئة). الربح الكلي المتوقع = المحقق + المتوقع. المقبوض = نقداً + تسديدات. المبلغ الإجمالي يُحسب من الفواتير وبنودها.
+            </p>
+          </section>
         </div>
 
         <div class="settings-col">
@@ -217,6 +243,13 @@ export async function render(container, ctx) {
         </div>
       </div>
     </div>`;
+
+  // الملخص المالي
+  const finPeriod = container.querySelector('#fin-period');
+  const currency = settings.currency || 'دج';
+  const renderFinancial = () => updateFinancialSummary(container, finPeriod?.value || 'all', currency);
+  finPeriod?.addEventListener('change', renderFinancial);
+  await renderFinancial();
 
   const storeForm = container.querySelector('#store-settings-form');
   const saveStoreBtn = container.querySelector('#save-store-btn');
@@ -442,6 +475,52 @@ function askAdminPassword(ctx, { title = 'حماية منطقة الخطر', mes
     });
     if (!api) resolve(false);
   });
+}
+
+async function updateFinancialSummary(root, period, currency) {
+  const el = root.querySelector('#financial-summary');
+  if (!el) return;
+  el.innerHTML = `<div class="muted">جارٍ حساب...</div>`;
+  try {
+    const f = await getFinancialOverview(period);
+    el.innerHTML = financialGrid(f, currency);
+  } catch (error) {
+    el.innerHTML = `<div class="field-error">تعذر حساب الملخص المالي: ${escapeHtml(error.message || '')}</div>`;
+  }
+}
+
+function financialGrid(f, currency) {
+  const money = (value) => formatMoney(value, currency);
+  const rows = [
+    { label: 'المدخول (المبلغ الإجمالي)', value: money(f.salesTotal), sub: 'مجموع الفواتير', icon: 'trend', key: f.salesTotal },
+    { label: 'السعر الإجمالي للفواتير', value: money(f.totalBilled), sub: `${formatInt(f.invoiceCount)} فاتورة`, icon: 'receipt', key: f.totalBilled },
+    { label: 'المقبوض فعلاً', value: money(f.totalCollected), sub: `نقداً ${money(f.cashIn)} + تسديدات ${money(f.paymentsIn)}`, icon: 'cash', key: f.totalCollected },
+    { label: 'آجل في الفترة', value: money(f.creditGiven), sub: 'باقي على الزبائن', icon: 'wallet', key: f.creditGiven },
+    { label: 'الديون المستحقة', value: money(f.totalDebt), sub: 'كريدي حالي', icon: 'alert', key: f.totalDebt },
+    { label: 'التكلفة', value: money(f.costTotal), sub: 'تكلفة المبيعات', icon: 'box', key: f.costTotal },
+    { label: 'الربح الإجمالي', value: money(f.grossProfit), sub: `هامش ${formatQty(f.profitMargin)}%`, icon: 'trend', key: f.grossProfit },
+    { label: 'الربح المتوقع (جملة)', value: money(f.expectedProfitWholesale), sub: 'لو باع المخزون بسعر الجملة', icon: 'sparkles', key: f.expectedProfitWholesale },
+    { label: 'الربح المتوقع (تجزئة)', value: money(f.expectedProfitRetail), sub: 'لو باع المخزون بسعر التجزئة', icon: 'sparkles', key: f.expectedProfitRetail },
+    { label: 'الربح الكلي المتوقع (جملة)', value: money(f.projectedProfitWholesale), sub: 'المحقق + المتوقع', icon: 'trend', key: f.projectedProfitWholesale },
+    { label: 'الربح الكلي المتوقع (تجزئة)', value: money(f.projectedProfitRetail), sub: 'المحقق + المتوقع', icon: 'trend', key: f.projectedProfitRetail },
+    { label: 'قيمة المخزون (تكلفة)', value: money(f.inventoryCost), sub: `${formatQty(f.inventoryQty)} قطعة`, icon: 'box', key: f.inventoryCost },
+    { label: 'قيمة المخزون (جملة)', value: money(f.inventoryWholesaleValue), sub: 'لو باع الكل بالجملة', icon: 'box', key: f.inventoryWholesaleValue },
+    { label: 'قيمة المخزون (تجزئة)', value: money(f.inventoryRetailValue), sub: 'لو باع الكل بالتجزئة', icon: 'box', key: f.inventoryRetailValue },
+    { label: 'عدد المنتجات', value: formatInt(f.productCount), sub: `${formatInt(f.lowStockCount)} تحت الحد`, icon: 'box', key: f.productCount },
+    { label: 'عدد الفواتير', value: formatInt(f.invoiceCount), sub: 'في الفترة', icon: 'receipt', key: f.invoiceCount },
+    { label: 'متوسط الفاتورة', value: money(f.averageInvoice), sub: 'الإجمالي ÷ الفواتير', icon: 'scale', key: f.averageInvoice },
+  ];
+
+  return rows
+    .map(
+      (row) => `
+        <div class="financial-item ${Number(row.key) < 0 ? 'is-negative' : ''}">
+          <span class="financial-label">${icon(row.icon, 14)} ${escapeHtml(row.label)}</span>
+          <strong class="financial-value">${escapeHtml(row.value)}</strong>
+          <small class="financial-sub">${escapeHtml(row.sub)}</small>
+        </div>`,
+    )
+    .join('');
 }
 
 async function getStorageInfo() {
